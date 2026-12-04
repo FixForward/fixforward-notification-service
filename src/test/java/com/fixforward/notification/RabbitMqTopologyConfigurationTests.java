@@ -9,7 +9,7 @@ import org.springframework.amqp.core.DirectExchange;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.TopicExchange;
 
-import java.util.List;
+import java.util.Collection;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -20,7 +20,7 @@ class RabbitMqTopologyConfigurationTests {
     @Test
     void declaresDurableNotificationOwnedQueueAndDeadLetterTopology() {
         Declarables declarables = configuration.notificationRabbitTopology();
-        List<Declarable> declarations = declarables.getDeclarables();
+        Collection<Declarable> declarations = declarables.getDeclarables();
 
         TopicExchange eventsExchange = find(declarations, TopicExchange.class);
         DirectExchange deadLetterExchange = find(declarations, DirectExchange.class);
@@ -77,7 +77,7 @@ class RabbitMqTopologyConfigurationTests {
             .containsOnly(RabbitMqTopologyConfiguration.DEAD_LETTER_EXCHANGE);
     }
 
-    private <T extends Declarable> T find(List<Declarable> declarations, Class<T> type) {
+    private <T extends Declarable> T find(Collection<Declarable> declarations, Class<T> type) {
         return declarations.stream()
             .filter(type::isInstance)
             .map(type::cast)
