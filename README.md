@@ -84,7 +84,7 @@ The AI assessment routes and envelope follow the canonical J2.5–J2.7 contract 
 | RABBITMQ_PASSWORD | guest | Broker password |
 | RABBITMQ_LISTENER_AUTO_STARTUP | false | Enables listener containers when safe event handlers are available |
 
-R7.4 declares the topology but keeps listener auto-startup disabled by default. R7.5 will add the event handlers and enable listener consumption. Retry limits and retry scheduling are deferred to R7.10; no numeric retry policy is defined here.
+R7.4 declares the topology but keeps listener auto-startup disabled by default. Listener acknowledgement mode is configured as manual so R7.5 handlers can acknowledge only after successful processing and persistence. R7.5 will add the event handlers and enable listener consumption. Retry limits and retry scheduling are deferred to R7.10; no numeric retry policy is defined here.
 
 ## Run locally
 
