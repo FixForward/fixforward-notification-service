@@ -13,6 +13,7 @@ This repository is being developed according to Raja's Individual Development Pl
 - Spring Data JPA
 - PostgreSQL
 - Flyway database migrations
+- Spring AMQP / RabbitMQ
 - Jakarta Bean Validation
 
 ## Prerequisites
@@ -20,6 +21,7 @@ This repository is being developed according to Raja's Individual Development Pl
 - JDK 21
 - Apache Maven 3.9 or later
 - Shared FixForward PostgreSQL infrastructure running locally, or an accessible PostgreSQL instance
+- Shared FixForward RabbitMQ infrastructure running locally, or an accessible RabbitMQ broker
 
 ## Database configuration
 
@@ -51,7 +53,38 @@ Enum values are stored as strings and constrained by the database migration. Ini
 - Channels: `IN_APP`, `EMAIL`
 - Statuses: `PENDING`, `SENT`, `DELIVERED`, `READ`, `FAILED`
 
-The repository supports recipient notification history and lookup by deduplication key. Queue consumers, email delivery, templates, retries and delivery orchestration are introduced in later R7 tasks.
+The repository supports recipient notification history and lookup by deduplication key.
+
+## RabbitMQ consumer topology (R7.4)
+
+The Notification Service consumes from the shared durable topic exchange `fixforward.events`. It declares and owns its own durable queue and dead-letter queue; it does not declare, bind or modify queues owned by other services.
+
+| Element | Name |
+|---|---|
+| Main exchange | `fixforward.events` (durable topic) |
+| Notification queue | `fixforward.notification-service.events` (durable) |
+| Dead-letter exchange | `fixforward.events.dlx` (durable direct) |
+| Dead-letter queue | `fixforward.notification-service.events.dlq` (durable) |
+| Dead-letter routing key | `notification-service.events.dead` |
+
+The Notification queue binds to these documented routes:
+- `ai.repair-assessment.completed.v1`
+- `ai.repair-assessment.failed.v1`
+- `repair-job.status-changed.v1`
+
+The AI assessment routes and envelope follow the canonical J2.5–J2.7 contract in the infrastructure repository. The repair-job route follows the Booking and Job Service R6.11 event contract. Event processing and recipient resolution are implemented in R7.5; R7.4 does not acknowledge or discard messages through placeholder handlers.
+
+### RabbitMQ environment variables
+
+| Variable | Default | Purpose |
+|---|---|---|
+| RABBITMQ_HOST | localhost | Broker host |
+| RABBITMQ_PORT | 5672 | Broker AMQP port |
+| RABBITMQ_USERNAME | guest | Broker username |
+| RABBITMQ_PASSWORD | guest | Broker password |
+| RABBITMQ_LISTENER_AUTO_STARTUP | false | Enables listener containers when safe event handlers are available |
+
+R7.4 declares the topology but keeps listener auto-startup disabled by default. R7.5 will add the event handlers and enable listener consumption. Retry limits and retry scheduling are deferred to R7.10; no numeric retry policy is defined here.
 
 ## Run locally
 
@@ -59,7 +92,7 @@ From the repository root:
 
     mvn spring-boot:run
 
-The application listens on port 8080 by default. Override it with the SERVER_PORT environment variable. A reachable Notification Service PostgreSQL database and valid DB credentials are required.
+The application listens on port 8080 by default. Override it with SERVER_PORT. A reachable Notification Service PostgreSQL database and valid DB credentials are required. RabbitMQ topology declarations require a reachable broker; set its connection variables as described above.
 
 ## Verify
 
@@ -67,7 +100,7 @@ Run the test suite:
 
     mvn clean test
 
-The test profile uses an isolated in-memory H2 database in PostgreSQL compatibility mode. Flyway applies the real versioned migration and Hibernate validates the resulting schema. This verifies migration/entity compatibility in H2; it is not a substitute for running the migration against the project's actual PostgreSQL instance.
+The test profile uses an isolated in-memory H2 database in PostgreSQL compatibility mode. Flyway applies the real versioned migration and Hibernate validates the resulting schema. Topology declaration tests validate the configured exchange, queues, bindings and dead-letter arguments without requiring a running RabbitMQ broker. These H2 tests are not a substitute for running the database migration against PostgreSQL or checking broker declarations against the shared RabbitMQ instance.
 
 Check application health after startup:
 
@@ -75,7 +108,7 @@ Check application health after startup:
 
 ## Event integration boundary
 
-When AI assessment events are consumed, their exchange, routing keys, envelope, payload and versioning must follow the canonical J2.5–J2.7 contract documented in the fixforward-infrastructure repository. The Notification Service owns its consumer queue, binding and failure-handling configuration according to the agreed integration design; it must not access another service's database.
+The Notification Service owns its notification database, queue, bindings and dead-letter queue. It consumes shared events; it does not access another microservice's database or reuse another consumer's queue. Event IDs are the stable identity for at-least-once delivery and will be used for deduplication by the R7.5 event handler.
 
 ## Configuration and secrets
 
