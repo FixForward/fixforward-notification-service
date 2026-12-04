@@ -34,7 +34,24 @@ The Notification Service uses its own PostgreSQL database. It must not connect t
 
 Provision the `notification_db` database and `notification_user` role in the shared PostgreSQL instance using the project's infrastructure/database provisioning procedure. Grant that user access only to the Notification Service database and its required schema objects. Supply the credentials through the local environment; do not commit passwords or .env files.
 
-Flyway is enabled and scans `classpath:db/migration`. Hibernate uses `ddl-auto=validate`; it does not create or modify the schema. The first application migration and Notification table are introduced with R7.3, when the entity model is defined.
+Flyway is enabled and scans `classpath:db/migration`. Hibernate uses `ddl-auto=validate`; it does not create or modify the schema. Migration `V1__create_notifications_table.sql` creates the notification persistence schema.
+
+## Notification persistence model (R7.3)
+
+The `notifications` table stores:
+- A UUID notification ID and UUID recipient ID, with a recipient type discriminator. Recipient IDs are owned by other services; there are deliberately no cross-service foreign keys.
+- Notification type, channel, title, message and lifecycle status.
+- Optional source event ID and correlation ID for tracing.
+- An optional unique `deduplication_key`. Event handling should populate this with a stable event/recipient/notification-purpose identity when idempotent creation is required. A source event can legitimately produce more than one notification, so source event ID alone is not constrained to be unique.
+- Creation, delivery and read timestamps.
+
+Enum values are stored as strings and constrained by the database migration. Initial values are:
+- Recipient types: `CUSTOMER`, `PROVIDER`, `TECHNICIAN`, `ADMIN`
+- Notification types: `BOOKING_UPDATE`, `REPAIR_JOB_UPDATE`, `AI_ASSESSMENT_UPDATE`, `GENERAL`
+- Channels: `IN_APP`, `EMAIL`
+- Statuses: `PENDING`, `SENT`, `DELIVERED`, `READ`, `FAILED`
+
+The repository supports recipient notification history and lookup by deduplication key. Queue consumers, email delivery, templates, retries and delivery orchestration are introduced in later R7 tasks.
 
 ## Run locally
 
@@ -50,7 +67,7 @@ Run the test suite:
 
     mvn clean test
 
-The basic application context test uses an isolated in-memory H2 test profile and does not require a running local PostgreSQL server. Flyway is disabled only for that context smoke test; PostgreSQL migration validation will be covered by database-backed tests as the schema is introduced.
+The test profile uses an isolated in-memory H2 database in PostgreSQL compatibility mode. Flyway applies the real versioned migration and Hibernate validates the resulting schema. This verifies migration/entity compatibility in H2; it is not a substitute for running the migration against the project's actual PostgreSQL instance.
 
 Check application health after startup:
 
