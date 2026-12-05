@@ -1,7 +1,8 @@
 package com.fixforward.notification.event;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
@@ -15,9 +16,9 @@ public class EventPayloadParser {
     private static final String AI_FAILED = "AIRepairAssessmentFailed";
     private static final String REPAIR_JOB_STATUS_CHANGED = "RepairJobStatusChanged";
 
-    private final ObjectMapper objectMapper;
+    private final JsonMapper objectMapper;
 
-    public EventPayloadParser(ObjectMapper objectMapper) {
+    public EventPayloadParser(JsonMapper objectMapper) {
         this.objectMapper = objectMapper;
     }
 
@@ -135,7 +136,7 @@ public class EventPayloadParser {
                 throw invalid("Event payload must be a JSON object");
             }
             return root;
-        } catch (java.io.IOException exception) {
+        } catch (JacksonException exception) {
             throw new IllegalArgumentException("Event payload is not valid JSON", exception);
         }
     }
