@@ -27,6 +27,10 @@ public class EventPayloadParser {
 
         JsonNode data = requiredObject(root, "data");
         UUID repairRequestId = requiredUuid(data, "repairRequestId");
+        UUID correlationId = requiredUuid(root, "correlationId");
+        if (!correlationId.equals(repairRequestId)) {
+            throw invalid("correlationId must equal data.repairRequestId");
+        }
         UUID aiTaskId = requiredUuid(data, "aiTaskId");
         UUID assessmentId = requiredUuid(data, "assessmentId");
         String assessmentSchemaVersion = requiredText(data, "assessmentSchemaVersion");
@@ -38,7 +42,7 @@ public class EventPayloadParser {
         return new AiAssessmentCompletedEvent(
             requiredUuid(root, "eventId"),
             requiredInstant(root, "occurredAt"),
-            requiredUuid(root, "correlationId"),
+            correlationId,
             repairRequestId,
             aiTaskId,
             assessmentId,
@@ -52,6 +56,11 @@ public class EventPayloadParser {
         validateAiEnvelope(root, AI_FAILED);
 
         JsonNode data = requiredObject(root, "data");
+        UUID repairRequestId = requiredUuid(data, "repairRequestId");
+        UUID correlationId = requiredUuid(root, "correlationId");
+        if (!correlationId.equals(repairRequestId)) {
+            throw invalid("correlationId must equal data.repairRequestId");
+        }
         String failureStage = requiredText(data, "failureStage");
         if (!("PROVIDER_CALL".equals(failureStage)
             || "STRUCTURED_OUTPUT".equals(failureStage)
@@ -72,8 +81,8 @@ public class EventPayloadParser {
         return new AiAssessmentFailedEvent(
             requiredUuid(root, "eventId"),
             requiredInstant(root, "occurredAt"),
-            requiredUuid(root, "correlationId"),
-            requiredUuid(data, "repairRequestId"),
+            correlationId,
+            repairRequestId,
             requiredUuid(data, "aiTaskId"),
             requiredText(data, "failureCode"),
             failureStage,
@@ -104,7 +113,9 @@ public class EventPayloadParser {
             throw invalid("eventName must be " + expectedEventName);
         }
         requireSchemaVersion(root);
-        requiredText(root, "producer");
+        if (!"fixforward-ai-service".equals(requiredText(root, "producer"))) {
+            throw invalid("producer must be fixforward-ai-service");
+        }
     }
 
     private void requireSchemaVersion(JsonNode root) {
