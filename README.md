@@ -72,7 +72,7 @@ The Notification queue binds to these documented routes:
 - `ai.repair-assessment.failed.v1`
 - `repair-job.status-changed.v1`
 
-The AI assessment routes and envelope follow the canonical J2.5–J2.7 contract in the infrastructure repository. The repair-job route follows the Booking and Job Service R6.11 event contract. Event processing and recipient resolution are implemented in R7.5; R7.4 does not acknowledge or discard messages through placeholder handlers.
+The AI assessment routes and envelope follow the canonical J2.5–J2.7 contract in the infrastructure repository. The repair-job route follows the Booking and Job Service R6.11 event contract. R7.5 introduces event-specific payload parsing and schema validation. Recipient resolution and live message consumption remain gated on the jointly agreed recipient-identity contract; R7.4 does not acknowledge or discard messages through placeholder handlers.
 
 ### RabbitMQ environment variables
 
@@ -84,7 +84,7 @@ The AI assessment routes and envelope follow the canonical J2.5–J2.7 contract 
 | RABBITMQ_PASSWORD | guest | Broker password |
 | RABBITMQ_LISTENER_AUTO_STARTUP | false | Enables listener containers when safe event handlers are available |
 
-R7.4 declares the topology but keeps listener auto-startup disabled by default. Listener acknowledgement mode is configured as manual so R7.5 handlers can acknowledge only after successful processing and persistence. R7.5 will add the event handlers and enable listener consumption. Retry limits and retry scheduling are deferred to R7.10; no numeric retry policy is defined here.
+R7.4 declares the topology but keeps listener auto-startup disabled by default. R7.5 adds event-specific parsers for the two AI assessment envelope events and the flat RepairJobStatusChanged event. The parsers validate event identity, schema version, required UUIDs/timestamps and event-specific fields. AI events are checked against the exact producer and correlation contract. Listener consumption remains disabled until recipient identity is agreed with the producer services and the notification persistence/acknowledgement flow is complete. Retry limits and retry scheduling are deferred to R7.10; no numeric retry policy is defined here.
 
 ## Run locally
 
@@ -113,3 +113,21 @@ The Notification Service owns its notification database, queue, bindings and dea
 ## Configuration and secrets
 
 Runtime-specific values must be supplied through environment variables. Never commit credentials, tokens or local .env files.
+
+
+## Event payload handling (R7.5 — in progress)
+
+The event parser preserves the documented wire-format differences:
+- AI assessment events use `eventName`, `producer`, `correlationId` and nested `data`, as defined by J2.5–J2.7.
+- Repair job status events use `eventType` and the flat R6.11 payload.
+
+Only schema version 1 is currently supported. Parsing validates required fields and rejects malformed, unsupported or non-terminal AI failure messages. The parser does not resolve recipients or create notifications.
+
+### Recipient identity integration gate
+
+The current three producer contracts do not include notification recipient IDs, while the Notification entity requires a recipient UUID and recipient type. The preferred direction is to add the necessary recipient identifiers to the producer event contracts, subject to joint agreement on recipient roles, field names, ownership and compatibility/versioning.
+
+Until that contract and producer updates are complete:
+- Do not infer recipient IDs from repair request, task, booking or job IDs.
+- Do not query another service's database or use customer-facing APIs as an internal lookup contract.
+- Do not persist recipient-specific notifications or enable live listener consumption.
