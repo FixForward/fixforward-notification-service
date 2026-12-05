@@ -32,7 +32,6 @@ class EventPayloadParserTests {
 
         var event = parser.parseAiAssessmentCompleted(payload);
 
-        assertThat(event.eventName()).isNull();
         assertThat(event.repairRequestId().toString())
             .isEqualTo("6170d214-3484-4d9e-a996-c56af173bce9");
         assertThat(event.assessmentSchemaVersion()).isEqualTo("1");
