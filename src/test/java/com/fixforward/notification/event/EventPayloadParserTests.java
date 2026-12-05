@@ -1,6 +1,6 @@
 package com.fixforward.notification.event;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -8,7 +8,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class EventPayloadParserTests {
 
-    private final EventPayloadParser parser = new EventPayloadParser(new ObjectMapper());
+    private final EventPayloadParser parser = new EventPayloadParser(JsonMapper.builder().build());
 
     @Test
     void parsesAiAssessmentCompletedUsingNestedDataEnvelope() {
