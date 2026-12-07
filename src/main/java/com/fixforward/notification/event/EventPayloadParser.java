@@ -104,6 +104,7 @@ public class EventPayloadParser {
             requiredInstant(root, "occurredAt"),
             requiredUuid(root, "repairJobId"),
             requiredUuid(root, "bookingId"),
+            requiredUuid(root, "customerId"),
             requiredText(root, "previousStatus"),
             requiredText(root, "newStatus")
         );
@@ -216,6 +217,7 @@ public class EventPayloadParser {
         Instant occurredAt,
         UUID repairJobId,
         UUID bookingId,
+        UUID customerId,
         String previousStatus,
         String newStatus
     ) {
