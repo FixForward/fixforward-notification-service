@@ -3,8 +3,6 @@ package com.fixforward.notification.event;
 import com.fixforward.notification.config.RabbitMqTopologyConfiguration;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
-import org.springframework.amqp.rabbit.support.ListenerExecutionFailedException;
-import org.springframework.amqp.rabbit.connection.ChannelProxy;
 import com.rabbitmq.client.Channel;
 import org.springframework.stereotype.Component;
 
