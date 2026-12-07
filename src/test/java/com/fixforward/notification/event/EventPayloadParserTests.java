@@ -94,6 +94,26 @@ class EventPayloadParserTests {
     }
 
     @Test
+    void rejectsRepairJobStatusChangedWithoutCustomerRecipient() {
+        String payload = """
+            {
+              "eventId":"2a7e4f4a-1af9-4bd5-a321-75c39edcd913",
+              "eventType":"RepairJobStatusChanged",
+              "schemaVersion":1,
+              "occurredAt":"2026-12-05T10:30:00Z",
+              "repairJobId":"6170d214-3484-4d9e-a996-c56af173bce9",
+              "bookingId":"4c44d0a1-9702-4b93-b5ad-0c3ef6a5b7d1",
+              "previousStatus":"BOOKING_CONFIRMED",
+              "newStatus":"TECHNICIAN_ASSIGNED"
+            }
+            """;
+
+        assertThatThrownBy(() -> parser.parseRepairJobStatusChanged(payload))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("customerId");
+    }
+
+    @Test
     void rejectsUnsupportedAiEventSchemaVersion() {
         String payload = """
             {
