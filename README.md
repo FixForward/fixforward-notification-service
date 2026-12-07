@@ -67,10 +67,11 @@ The Notification Service consumes from the shared durable topic exchange `fixfor
 | Dead-letter queue | `fixforward.notification-service.events.dlq` (durable) |
 | Dead-letter routing key | `notification-service.events.dead` |
 
-The Notification queue binds to these documented routes:
+The AI queue `fixforward.notification-service.events` binds only to:
 - `ai.repair-assessment.completed.v1`
 - `ai.repair-assessment.failed.v1`
-- `repair-job.status-changed.v1`
+
+The repair-job consumer has a separate durable queue, `fixforward.notification-service.repair-job-status`, bound only to `repair-job.status-changed.v1`. Its dead-letter queue is `fixforward.notification-service.repair-job-status.dlq` with routing key `notification-service.repair-job-status.dead`. This separation prevents the repair-job listener from consuming AI events.
 
 The AI assessment routes and envelope follow the canonical J2.5–J2.7 contract in the infrastructure repository. The repair-job route follows the Booking and Job Service R6.11 event contract. R7.5 introduces event-specific payload parsing and schema validation. Recipient resolution and live message consumption remain gated on the jointly agreed recipient-identity contract; R7.4 does not acknowledge or discard messages through placeholder handlers.
 
@@ -84,7 +85,7 @@ The AI assessment routes and envelope follow the canonical J2.5–J2.7 contract 
 | RABBITMQ_PASSWORD | guest | Broker password |
 | RABBITMQ_LISTENER_AUTO_STARTUP | false | Enables listener containers when safe event handlers are available |
 
-R7.4 declares the topology but keeps listener auto-startup disabled by default. R7.5 adds event-specific parsers for the two AI assessment envelope events and the flat RepairJobStatusChanged event. The parsers validate event identity, schema version, required UUIDs/timestamps and event-specific fields. AI events are checked against the exact producer and correlation contract. Listener consumption remains disabled until recipient identity is agreed with the producer services and the notification persistence/acknowledgement flow is complete. Retry limits and retry scheduling are deferred to R7.10; no numeric retry policy is defined here.
+The listener auto-startup remains disabled by default; set `RABBITMQ_LISTENER_AUTO_STARTUP=true` in the deployment environment after broker connectivity and queue declarations are verified. The RepairJobStatusChanged parser requires a valid `customerId` UUID in its flat v1 payload. The repair-job listener writes a customer-only in-app `REPAIR_JOB_UPDATE` notification and acknowledges only after the transactional handler returns. It uses event-ID-based deduplication. Permanently invalid payloads are dead-lettered; transient persistence failures are requeued. A bounded retry/backoff and poison-message policy remains part of R7.10. The AI routes remain buffered on their separate queue and are not consumed by this listener.
 
 ## Run locally
 
@@ -108,7 +109,7 @@ Check application health after startup:
 
 ## Event integration boundary
 
-The Notification Service owns its notification database, queue, bindings and dead-letter queue. It consumes shared events; it does not access another microservice's database or reuse another consumer's queue. Event IDs are the stable identity for at-least-once delivery and will be used for deduplication by the R7.5 event handler.
+The Notification Service owns its notification database, queues, bindings and dead-letter queues. It consumes shared events; it does not access another microservice's database or reuse another consumer's queue. For RepairJobStatusChanged v1, `customerId` is the approved recipient identifier. The first integration creates customer-only in-app notifications; it does not send email or notify providers/technicians/admins. Event IDs provide at-least-once delivery deduplication.
 
 ## Configuration and secrets
 
@@ -121,13 +122,8 @@ The event parser preserves the documented wire-format differences:
 - AI assessment events use `eventName`, `producer`, `correlationId` and nested `data`, as defined by J2.5–J2.7.
 - Repair job status events use `eventType` and the flat R6.11 payload.
 
-Only schema version 1 is currently supported. Parsing validates required fields and rejects malformed, unsupported or non-terminal AI failure messages. The parser does not resolve recipients or create notifications.
+Only schema version 1 is currently supported. Parsing validates required fields and rejects malformed, unsupported or non-terminal AI failure messages. The parser validates the customer recipient UUID; the handler creates the notification transactionally.
 
-### Recipient identity integration gate
+### Recipient identity scope
 
-The current three producer contracts do not include notification recipient IDs, while the Notification entity requires a recipient UUID and recipient type. The preferred direction is to add the necessary recipient identifiers to the producer event contracts, subject to joint agreement on recipient roles, field names, ownership and compatibility/versioning.
-
-Until that contract and producer updates are complete:
-- Do not infer recipient IDs from repair request, task, booking or job IDs.
-- Do not query another service's database or use customer-facing APIs as an internal lookup contract.
-- Do not persist recipient-specific notifications or enable live listener consumption.
+The initial agreed recipient mapping applies only to `RepairJobStatusChanged`: `customerId` is included in the flat v1 event and maps to `RecipientType.CUSTOMER`. The AI assessment producer contracts still lack an agreed notification recipient mapping; their routes remain isolated and unconsumed. Do not infer recipient IDs from repair request, task, booking or job IDs, and do not query another service's database or use customer-facing APIs as an internal lookup contract.
