@@ -78,6 +78,7 @@ class EventPayloadParserTests {
               "occurredAt":"2026-12-05T10:30:00Z",
               "repairJobId":"6170d214-3484-4d9e-a996-c56af173bce9",
               "bookingId":"4c44d0a1-9702-4b93-b5ad-0c3ef6a5b7d1",
+              "customerId":"7e7c9529-c8d9-4e44-9efc-59b38374555c",
               "previousStatus":"BOOKING_CONFIRMED",
               "newStatus":"TECHNICIAN_ASSIGNED"
             }
@@ -87,6 +88,7 @@ class EventPayloadParserTests {
 
         assertThat(event.repairJobId().toString())
             .isEqualTo("6170d214-3484-4d9e-a996-c56af173bce9");
+        assertThat(event.customerId().toString()).isEqualTo("7e7c9529-c8d9-4e44-9efc-59b38374555c");
         assertThat(event.previousStatus()).isEqualTo("BOOKING_CONFIRMED");
         assertThat(event.newStatus()).isEqualTo("TECHNICIAN_ASSIGNED");
     }
