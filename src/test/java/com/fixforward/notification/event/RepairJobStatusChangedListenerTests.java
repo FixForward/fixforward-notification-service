@@ -20,7 +20,7 @@ class RepairJobStatusChangedListenerTests {
 
     @Test
     void schedulesRetryWithCopiedPropertiesAndAcknowledgesOriginal() throws Exception {
-        EventPayloadParser parser = new EventPayloadParser();
+        EventPayloadParser parser = new EventPayloadParser(tools.jackson.databind.json.JsonMapper.builder().build());
         RepairJobStatusChangedNotificationHandler handler = mock(RepairJobStatusChangedNotificationHandler.class);
         RabbitTemplate rabbitTemplate = mock(RabbitTemplate.class);
         Channel channel = mock(Channel.class);
