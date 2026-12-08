@@ -3,6 +3,7 @@ package com.fixforward.notification.event;
 import com.fixforward.notification.config.RabbitMqTopologyConfiguration;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import com.rabbitmq.client.Channel;
 import org.springframework.stereotype.Component;
 import org.slf4j.Logger;
@@ -14,21 +15,28 @@ import java.nio.charset.StandardCharsets;
 @Component
 public class RepairJobStatusChangedListener {
     private static final Logger log = LoggerFactory.getLogger(RepairJobStatusChangedListener.class);
+    static final String RETRY_COUNT_HEADER = "x-notification-retry-count";
+    static final int MAX_RETRIES = 3;
+
     private final EventPayloadParser parser;
     private final RepairJobStatusChangedNotificationHandler handler;
+    private final RabbitTemplate rabbitTemplate;
 
     public RepairJobStatusChangedListener(
             EventPayloadParser parser,
-            RepairJobStatusChangedNotificationHandler handler) {
+            RepairJobStatusChangedNotificationHandler handler,
+            RabbitTemplate rabbitTemplate) {
         this.parser = parser;
         this.handler = handler;
+        this.rabbitTemplate = rabbitTemplate;
     }
 
     @RabbitListener(queues = RabbitMqTopologyConfiguration.REPAIR_JOB_QUEUE)
     public void consume(Message message, Channel channel) throws IOException {
         long tag = message.getMessageProperties().getDeliveryTag();
-        log.info("Received repair-job status event from RabbitMQ: messageId={}, deliveryTag={}, payload={}",
-            message.getMessageProperties().getMessageId(), tag, new String(message.getBody(), StandardCharsets.UTF_8));
+        log.info("Received repair-job status event from RabbitMQ: messageId={}, deliveryTag={}",
+            message.getMessageProperties().getMessageId(), tag);
+
         final EventPayloadParser.RepairJobStatusChangedEvent event;
         try {
             event = parser.parseRepairJobStatusChanged(
@@ -45,9 +53,34 @@ public class RepairJobStatusChangedListener {
                 event.eventId(), event.bookingId(), event.customerId());
             channel.basicAck(tag, false);
         } catch (RuntimeException transientFailure) {
-            log.error("Transient failure handling repair-job status event eventId={}; requeueing",
-                event.eventId(), transientFailure);
-            channel.basicNack(tag, false, true);
+            int retries = retryCount(message);
+            if (retries >= MAX_RETRIES) {
+                log.error("Repair-job event eventId={} exhausted {} retries; dead-lettering",
+                    event.eventId(), MAX_RETRIES, transientFailure);
+                channel.basicNack(tag, false, false);
+                return;
+            }
+
+            Message retryMessage = new Message(message.getBody(), message.getMessageProperties());
+            retryMessage.getMessageProperties().setHeader(RETRY_COUNT_HEADER, retries + 1);
+            try {
+                rabbitTemplate.send(RabbitMqTopologyConfiguration.REPAIR_JOB_RETRY_QUEUE, retryMessage);
+                log.warn("Scheduled retry {} of {} for repair-job eventId={}",
+                    retries + 1, MAX_RETRIES, event.eventId());
+                channel.basicAck(tag, false);
+            } catch (RuntimeException publishFailure) {
+                log.error("Could not enqueue retry for eventId={}; requeueing original delivery",
+                    event.eventId(), publishFailure);
+                channel.basicNack(tag, false, true);
+            }
         }
+    }
+
+    private int retryCount(Message message) {
+        Object value = message.getMessageProperties().getHeaders().get(RETRY_COUNT_HEADER);
+        if (value instanceof Number number) {
+            return Math.max(0, number.intValue());
+        }
+        return 0;
     }
 }
