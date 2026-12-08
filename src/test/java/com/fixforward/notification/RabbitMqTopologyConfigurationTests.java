@@ -43,12 +43,25 @@ class RabbitMqTopologyConfigurationTests {
             .filter(queue -> queue.getName().equals(RabbitMqTopologyConfiguration.DEAD_LETTER_QUEUE))
             .findFirst()
             .orElseThrow();
+        Queue repairJobQueue = queues.stream()
+            .filter(queue -> queue.getName().equals(RabbitMqTopologyConfiguration.REPAIR_JOB_QUEUE))
+            .findFirst()
+            .orElseThrow();
+        Queue repairJobDeadLetterQueue = queues.stream()
+            .filter(queue -> queue.getName().equals(RabbitMqTopologyConfiguration.REPAIR_JOB_DEAD_LETTER_QUEUE))
+            .findFirst()
+            .orElseThrow();
 
         assertThat(mainQueue.isDurable()).isTrue();
         assertThat(mainQueue.getArguments())
             .containsEntry("x-dead-letter-exchange", RabbitMqTopologyConfiguration.DEAD_LETTER_EXCHANGE)
             .containsEntry("x-dead-letter-routing-key", RabbitMqTopologyConfiguration.DEAD_LETTER_ROUTING_KEY);
         assertThat(deadLetterQueue.isDurable()).isTrue();
+        assertThat(repairJobQueue.isDurable()).isTrue();
+        assertThat(repairJobQueue.getArguments())
+            .containsEntry("x-dead-letter-exchange", RabbitMqTopologyConfiguration.DEAD_LETTER_EXCHANGE)
+            .containsEntry("x-dead-letter-routing-key", RabbitMqTopologyConfiguration.REPAIR_JOB_DEAD_LETTER_ROUTING_KEY);
+        assertThat(repairJobDeadLetterQueue.isDurable()).isTrue();
     }
 
     @Test
@@ -64,16 +77,29 @@ class RabbitMqTopologyConfigurationTests {
                 RabbitMqTopologyConfiguration.AI_ASSESSMENT_COMPLETED_ROUTE,
                 RabbitMqTopologyConfiguration.AI_ASSESSMENT_FAILED_ROUTE,
                 RabbitMqTopologyConfiguration.REPAIR_JOB_STATUS_CHANGED_ROUTE,
-                RabbitMqTopologyConfiguration.DEAD_LETTER_ROUTING_KEY
+                RabbitMqTopologyConfiguration.DEAD_LETTER_ROUTING_KEY,
+                RabbitMqTopologyConfiguration.REPAIR_JOB_DEAD_LETTER_ROUTING_KEY
             );
 
         assertThat(bindings)
             .filteredOn(binding -> RabbitMqTopologyConfiguration.EVENTS_QUEUE.equals(binding.getDestination()))
-            .extracting(Binding::getExchange)
-            .containsOnly(RabbitMqTopologyConfiguration.EVENTS_EXCHANGE);
+            .extracting(Binding::getRoutingKey)
+            .containsExactlyInAnyOrder(
+                RabbitMqTopologyConfiguration.AI_ASSESSMENT_COMPLETED_ROUTE,
+                RabbitMqTopologyConfiguration.AI_ASSESSMENT_FAILED_ROUTE
+            );
+
+        assertThat(bindings)
+            .filteredOn(binding -> RabbitMqTopologyConfiguration.REPAIR_JOB_QUEUE.equals(binding.getDestination()))
+            .extracting(Binding::getRoutingKey)
+            .containsExactly(RabbitMqTopologyConfiguration.REPAIR_JOB_STATUS_CHANGED_ROUTE);
 
         assertThat(bindings)
             .filteredOn(binding -> RabbitMqTopologyConfiguration.DEAD_LETTER_QUEUE.equals(binding.getDestination()))
+            .extracting(Binding::getExchange)
+            .containsOnly(RabbitMqTopologyConfiguration.DEAD_LETTER_EXCHANGE);
+        assertThat(bindings)
+            .filteredOn(binding -> RabbitMqTopologyConfiguration.REPAIR_JOB_DEAD_LETTER_QUEUE.equals(binding.getDestination()))
             .extracting(Binding::getExchange)
             .containsOnly(RabbitMqTopologyConfiguration.DEAD_LETTER_EXCHANGE);
     }
