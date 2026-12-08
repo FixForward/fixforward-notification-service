@@ -2,6 +2,7 @@ package com.fixforward.notification.event;
 
 import com.fixforward.notification.config.RabbitMqTopologyConfiguration;
 import org.springframework.amqp.core.Message;
+import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import com.rabbitmq.client.Channel;
@@ -61,8 +62,9 @@ public class RepairJobStatusChangedListener {
                 return;
             }
 
-            Message retryMessage = new Message(message.getBody(), message.getMessageProperties());
-            retryMessage.getMessageProperties().setHeader(RETRY_COUNT_HEADER, retries + 1);
+            MessageProperties retryProperties = copyRetryProperties(message.getMessageProperties());
+            retryProperties.setHeader(RETRY_COUNT_HEADER, retries + 1);
+            Message retryMessage = new Message(message.getBody(), retryProperties);
             try {
                 rabbitTemplate.send(RabbitMqTopologyConfiguration.REPAIR_JOB_RETRY_QUEUE, retryMessage);
                 log.warn("Scheduled retry {} of {} for repair-job eventId={}",
@@ -74,6 +76,22 @@ public class RepairJobStatusChangedListener {
                 channel.basicNack(tag, false, true);
             }
         }
+    }
+
+    private MessageProperties copyRetryProperties(MessageProperties source) {
+        MessageProperties copy = new MessageProperties();
+        copy.getHeaders().putAll(source.getHeaders());
+        copy.setMessageId(source.getMessageId());
+        copy.setCorrelationId(source.getCorrelationId());
+        copy.setContentType(source.getContentType());
+        copy.setContentEncoding(source.getContentEncoding());
+        copy.setDeliveryMode(source.getDeliveryMode());
+        copy.setPriority(source.getPriority());
+        copy.setTimestamp(source.getTimestamp());
+        copy.setType(source.getType());
+        copy.setAppId(source.getAppId());
+        copy.setUserId(source.getUserId());
+        return copy;
     }
 
     private int retryCount(Message message) {
