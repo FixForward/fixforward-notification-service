@@ -51,6 +51,8 @@ class RepairJobStatusChangedNotificationHandlerTests {
         assertThat(notification.getChannel()).isEqualTo(NotificationChannel.IN_APP);
         assertThat(notification.getSourceEventId()).isEqualTo(eventId);
         assertThat(notification.getCorrelationId()).isEqualTo(bookingId);
+        assertThat(notification.getStatus()).isEqualTo(com.fixforward.notification.domain.NotificationStatus.DELIVERED);
+        assertThat(notification.getDeliveredAt()).isNotNull();
         assertThat(notification.getDeduplicationKey())
             .isEqualTo(eventId + ":CUSTOMER:REPAIR_JOB_UPDATE");
         assertThat(notification.getMessage()).contains("BOOKING_CONFIRMED", "TECHNICIAN_ASSIGNED");
