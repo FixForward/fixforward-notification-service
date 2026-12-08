@@ -127,6 +127,10 @@ public class Notification {
     public void setCorrelationId(UUID correlationId) { this.correlationId = correlationId; }
     public void setDeduplicationKey(String deduplicationKey) { this.deduplicationKey = deduplicationKey; }
     public void setStatus(NotificationStatus status) { this.status = status; }
+    public void markDelivered(Instant deliveredAt) {
+        this.status = NotificationStatus.DELIVERED;
+        this.deliveredAt = deliveredAt;
+    }
     public void setDeliveredAt(Instant deliveredAt) { this.deliveredAt = deliveredAt; }
     public void setReadAt(Instant readAt) { this.readAt = readAt; }
 }
