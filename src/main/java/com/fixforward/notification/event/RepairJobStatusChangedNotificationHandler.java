@@ -8,6 +8,8 @@ import com.fixforward.notification.repository.NotificationRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+
 @Service
 public class RepairJobStatusChangedNotificationHandler {
     private final NotificationRepository repository;
@@ -34,6 +36,8 @@ public class RepairJobStatusChangedNotificationHandler {
         notification.setSourceEventId(event.eventId());
         notification.setCorrelationId(event.bookingId());
         notification.setDeduplicationKey(deduplicationKey);
+        // For IN_APP, successful persistence makes the notification available in the recipient's inbox.
+        notification.markDelivered(Instant.now());
         repository.save(notification);
     }
 }
