@@ -54,7 +54,7 @@ class RepairJobStatusChangedListenerTests {
 
     @Test
     void deadLettersAfterMaximumRetryCount() throws Exception {
-        EventPayloadParser parser = new EventPayloadParser();
+        EventPayloadParser parser = new EventPayloadParser(tools.jackson.databind.json.JsonMapper.builder().build());
         RepairJobStatusChangedNotificationHandler handler = mock(RepairJobStatusChangedNotificationHandler.class);
         RabbitTemplate rabbitTemplate = mock(RabbitTemplate.class);
         Channel channel = mock(Channel.class);
@@ -78,7 +78,7 @@ class RepairJobStatusChangedListenerTests {
         RabbitTemplate rabbitTemplate = mock(RabbitTemplate.class);
         Channel channel = mock(Channel.class);
         RepairJobStatusChangedListener listener =
-            new RepairJobStatusChangedListener(new EventPayloadParser(), handler, rabbitTemplate);
+            new RepairJobStatusChangedListener(new EventPayloadParser(tools.jackson.databind.json.JsonMapper.builder().build()), handler, rabbitTemplate);
         MessageProperties properties = new MessageProperties();
         properties.setDeliveryTag(43L);
 
