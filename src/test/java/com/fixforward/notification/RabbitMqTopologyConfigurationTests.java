@@ -35,22 +35,11 @@ class RabbitMqTopologyConfigurationTests {
         assertThat(deadLetterExchange.getName()).isEqualTo(RabbitMqTopologyConfiguration.DEAD_LETTER_EXCHANGE);
         assertThat(deadLetterExchange.isDurable()).isTrue();
 
-        Queue mainQueue = queues.stream()
-            .filter(queue -> queue.getName().equals(RabbitMqTopologyConfiguration.EVENTS_QUEUE))
-            .findFirst()
-            .orElseThrow();
-        Queue deadLetterQueue = queues.stream()
-            .filter(queue -> queue.getName().equals(RabbitMqTopologyConfiguration.DEAD_LETTER_QUEUE))
-            .findFirst()
-            .orElseThrow();
-        Queue repairJobQueue = queues.stream()
-            .filter(queue -> queue.getName().equals(RabbitMqTopologyConfiguration.REPAIR_JOB_QUEUE))
-            .findFirst()
-            .orElseThrow();
-        Queue repairJobDeadLetterQueue = queues.stream()
-            .filter(queue -> queue.getName().equals(RabbitMqTopologyConfiguration.REPAIR_JOB_DEAD_LETTER_QUEUE))
-            .findFirst()
-            .orElseThrow();
+        Queue mainQueue = queue(queues, RabbitMqTopologyConfiguration.EVENTS_QUEUE);
+        Queue deadLetterQueue = queue(queues, RabbitMqTopologyConfiguration.DEAD_LETTER_QUEUE);
+        Queue repairJobQueue = queue(queues, RabbitMqTopologyConfiguration.REPAIR_JOB_QUEUE);
+        Queue retryQueue = queue(queues, RabbitMqTopologyConfiguration.REPAIR_JOB_RETRY_QUEUE);
+        Queue repairJobDeadLetterQueue = queue(queues, RabbitMqTopologyConfiguration.REPAIR_JOB_DEAD_LETTER_QUEUE);
 
         assertThat(mainQueue.isDurable()).isTrue();
         assertThat(mainQueue.getArguments())
@@ -61,6 +50,11 @@ class RabbitMqTopologyConfigurationTests {
         assertThat(repairJobQueue.getArguments())
             .containsEntry("x-dead-letter-exchange", RabbitMqTopologyConfiguration.DEAD_LETTER_EXCHANGE)
             .containsEntry("x-dead-letter-routing-key", RabbitMqTopologyConfiguration.REPAIR_JOB_DEAD_LETTER_ROUTING_KEY);
+        assertThat(retryQueue.isDurable()).isTrue();
+        assertThat(retryQueue.getArguments())
+            .containsEntry("x-message-ttl", RabbitMqTopologyConfiguration.REPAIR_JOB_RETRY_DELAY_MS)
+            .containsEntry("x-dead-letter-exchange", RabbitMqTopologyConfiguration.EVENTS_EXCHANGE)
+            .containsEntry("x-dead-letter-routing-key", RabbitMqTopologyConfiguration.REPAIR_JOB_STATUS_CHANGED_ROUTE);
         assertThat(repairJobDeadLetterQueue.isDurable()).isTrue();
     }
 
@@ -102,6 +96,10 @@ class RabbitMqTopologyConfigurationTests {
             .filteredOn(binding -> RabbitMqTopologyConfiguration.REPAIR_JOB_DEAD_LETTER_QUEUE.equals(binding.getDestination()))
             .extracting(Binding::getExchange)
             .containsOnly(RabbitMqTopologyConfiguration.DEAD_LETTER_EXCHANGE);
+    }
+
+    private Queue queue(List<Queue> queues, String name) {
+        return queues.stream().filter(queue -> queue.getName().equals(name)).findFirst().orElseThrow();
     }
 
     private <T extends Declarable> T find(Collection<Declarable> declarations, Class<T> type) {
