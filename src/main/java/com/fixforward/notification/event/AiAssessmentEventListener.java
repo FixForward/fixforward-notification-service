@@ -4,6 +4,7 @@ import com.rabbitmq.client.Channel;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -22,7 +23,7 @@ public class AiAssessmentEventListener {
    else if("AIRepairAssessmentFailed".equals(name)) handler.failed(parser.parseAiAssessmentFailed(payload));
    else throw new IllegalArgumentException("Unsupported AI notification eventName");
    channel.basicAck(tag,false);
-  } catch(IllegalArgumentException invalid) { channel.basicNack(tag,false,false); }
+  } catch(IllegalArgumentException | JacksonException invalid) { channel.basicNack(tag,false,false); }
     catch(RuntimeException transientFailure) { channel.basicNack(tag,false,true); }
  }
 }
