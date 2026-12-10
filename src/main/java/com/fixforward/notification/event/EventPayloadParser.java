@@ -34,7 +34,7 @@ public class EventPayloadParser {
         }
         UUID aiTaskId = requiredUuid(data, "aiTaskId");
         UUID assessmentId = requiredUuid(data, "assessmentId");
-        String assessmentSchemaVersion = requiredText(data, "assessmentSchemaVersion");
+        int assessmentSchemaVersion = requiredPositiveInt(data, "assessmentSchemaVersion");
         JsonNode assessment = requiredObject(data, "assessment");
         if (assessment.isEmpty()) {
             throw invalid("data.assessment must not be empty");
@@ -193,7 +193,7 @@ public class EventPayloadParser {
         UUID repairRequestId,
         UUID aiTaskId,
         UUID assessmentId,
-        String assessmentSchemaVersion,
+        int assessmentSchemaVersion,
         JsonNode assessment
     ) {
     }
