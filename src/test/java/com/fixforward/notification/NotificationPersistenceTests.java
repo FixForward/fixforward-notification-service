@@ -66,6 +66,23 @@ class NotificationPersistenceTests {
     }
 
     @Test
+    void persistsEmailDeliveryAttemptAndOutcomeFields() {
+        Notification notification = newNotification(UUID.randomUUID(), null);
+        notification.markAttempted(java.time.Instant.parse("2026-12-10T10:00:00Z"));
+        notification.markFailed("MailSendException");
+
+        Notification saved = notificationRepository.saveAndFlush(notification);
+        Notification reloaded = notificationRepository.findById(saved.getId()).orElseThrow();
+
+        assertThat(reloaded.getAttemptCount()).isEqualTo(1);
+        assertThat(reloaded.getLastAttemptAt()).isEqualTo(java.time.Instant.parse("2026-12-10T10:00:00Z"));
+        assertThat(reloaded.getStatus().name()).isEqualTo("FAILED");
+        assertThat(reloaded.getFailureReason()).isEqualTo("MailSendException");
+        assertThat(reloaded.getSentAt()).isNull();
+        assertThat(reloaded.getDeliveredAt()).isNull();
+    }
+
+    @Test
     void rejectsDuplicateNonNullDeduplicationKeys() {
         String key = "same-event-recipient-purpose";
         notificationRepository.saveAndFlush(newNotification(UUID.randomUUID(), key));
