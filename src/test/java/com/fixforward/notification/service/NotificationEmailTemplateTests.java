@@ -1,7 +1,6 @@
 package com.fixforward.notification.service;
 
 import org.junit.jupiter.api.Test;
-import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 import org.thymeleaf.templatemode.TemplateMode;
 import org.thymeleaf.spring6.SpringTemplateEngine;
