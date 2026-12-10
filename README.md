@@ -127,3 +127,44 @@ Only schema version 1 is currently supported. Parsing validates required fields 
 ### Recipient identity scope
 
 The initial agreed recipient mapping applies only to `RepairJobStatusChanged`: `customerId` is included in the flat v1 event and maps to `RecipientType.CUSTOMER`. The AI assessment producer contracts still lack an agreed notification recipient mapping; their routes remain isolated and unconsumed. Do not infer recipient IDs from repair request, task, booking or job IDs, and do not query another service's database or use customer-facing APIs as an internal lookup contract.
+
+
+## Email delivery and templates (R7.6 / R7.8)
+
+Email delivery uses Spring Mail and Thymeleaf. SMTP is opt-in and must be configured through environment variables; no credentials or provider-specific secrets belong in source control.
+
+| Environment variable | Default | Purpose |
+|---|---|---|
+| `NOTIFICATION_EMAIL_ENABLED` | `false` | Enables the email sender and delivery service |
+| `SMTP_HOST` | `localhost` | SMTP server |
+| `SMTP_PORT` | `25` | SMTP port |
+| `SMTP_USERNAME` | empty | SMTP username when authentication is enabled |
+| `SMTP_PASSWORD` | empty | SMTP password when authentication is enabled |
+| `SMTP_AUTH` | `false` | Enables SMTP authentication |
+| `SMTP_STARTTLS` | `false` | Enables STARTTLS |
+| `NOTIFICATION_EMAIL_FROM` | `no-reply@fixforward.local` | Sender address |
+
+The email sender renders a template selected by notification type:
+- `REPAIR_JOB_UPDATE` → `templates/email/repair-job-update.html`
+- `BOOKING_UPDATE` → `templates/email/booking-update.html`
+- `AI_ASSESSMENT_UPDATE` → `templates/email/ai-assessment-update.html`
+- `GENERAL` → `templates/email/general.html`
+
+Template variables are escaped by Thymeleaf's `th:text`; notification title and message are not inserted as unescaped HTML. The delivery service accepts the recipient email address as an explicit argument and sends only notifications whose channel is `EMAIL`.
+
+### Recipient-address integration boundary
+
+The current approved `RepairJobStatusChanged` event carries `customerId`, not an email address. The Notification Service must not guess or derive an address from the UUID, and it must not query another service's database. The Identity Service currently exposes an authenticated `/api/v1/identity/customer/me` endpoint for the caller's own identity, not a service endpoint to resolve an arbitrary recipient UUID. Therefore the SMTP sender/template implementation is present, but wiring event-driven email delivery requires an approved, authenticated recipient-email lookup contract. Provider and technician delivery additionally requires their recipient IDs to be added to an approved event contract; those IDs are not present in the current Booking status event.
+
+## Delivery status tracking (R7.9)
+
+The notification record tracks:
+- `PENDING` before a delivery attempt;
+- `SENT` after the SMTP server accepts the message (this is not proof of final mailbox delivery);
+- `DELIVERED` when the channel provides a delivery confirmation, or when an in-app notification is committed to the inbox;
+- `READ` when an in-app notification is read;
+- `FAILED` when a delivery attempt fails.
+
+The schema records `attempt_count`, `last_attempt_at`, `sent_at`, `delivered_at` and a bounded `failure_reason`. SMTP failures are recorded without persisting raw exception messages or credentials. The SMTP adapter does not claim a message is `DELIVERED` merely because SMTP accepted it.
+
+Run `mvn clean verify` to validate the Flyway migrations, email template selection, SMTP adapter and delivery status transitions.
