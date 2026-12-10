@@ -11,25 +11,54 @@ on:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    services:
-      rabbitmq:
-        image: rabbitmq:4-management
-        ports:
-          - 5672:5672
-        options: >-
-          --health-cmd "rabbitmq-diagnostics -q ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 12
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Set up Java 21
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-          cache: maven
+
+      - name: Verify Java and Maven
+        shell: pwsh
+        run: |
+          java -version
+          mvn -version
+          docker version
+
+      - name: Start RabbitMQ
+        shell: pwsh
+        env:
+          RABBITMQ_CONTAINER: notification-rabbitmq-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          docker run --detach --name $env:RABBITMQ_CONTAINER --publish 5672:5672 rabbitmq:4-management
+          $healthy = $false
+          for ($i = 0; $i -lt 60; $i++) {
+            $status = docker inspect --format='{{.State.Health.Status}}' $env:RABBITMQ_CONTAINER 2>$null
+            if ($LASTEXITCODE -eq 0 -and $status -eq "healthy") {
+              $healthy = $true
+              break
+            }
+            $running = docker inspect --format='{{.State.Running}}' $env:RABBITMQ_CONTAINER 2>$null
+            if ($LASTEXITCODE -ne 0 -or $running -ne "true") {
+              docker logs $env:RABBITMQ_CONTAINER
+              throw "RabbitMQ container stopped before becoming healthy."
+            }
+            Start-Sleep -Seconds 2
+          }
+          if (-not $healthy) {
+            docker logs $env:RABBITMQ_CONTAINER
+            throw "RabbitMQ did not become healthy within 120 seconds."
+          }
+
       - name: Run unit and RabbitMQ integration tests
+        shell: pwsh
         run: mvn --batch-mode --no-transfer-progress clean verify
+
+      - name: Remove RabbitMQ container
+        if: always()
+        shell: pwsh
+        env:
+          RABBITMQ_CONTAINER: notification-rabbitmq-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          docker rm --force $env:RABBITMQ_CONTAINER 2>$null
+          if ($LASTEXITCODE -gt 1) {
+            Write-Warning "RabbitMQ container cleanup returned exit code $LASTEXITCODE."
+          }
