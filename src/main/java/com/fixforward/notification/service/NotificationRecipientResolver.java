@@ -8,8 +8,8 @@ import java.util.UUID;
 public class NotificationRecipientResolver {
  private final RestClient identity,repairRequests; private final InternalServiceTokenProvider tokens;
  public NotificationRecipientResolver(InternalServiceTokenProvider tokens,
-  @Value("\${fixforward.internal.identity.base-url}") String identityUrl,
-  @Value("\${fixforward.internal.repair-request.base-url}") String repairUrl) {
+  @Value("${fixforward.internal.identity.base-url}") String identityUrl,
+  @Value("${fixforward.internal.repair-request.base-url}") String repairUrl) {
   this.tokens=tokens; identity=RestClient.builder().baseUrl(identityUrl).build(); repairRequests=RestClient.builder().baseUrl(repairUrl).build();
  }
  public UUID customerIdForRepairRequest(UUID id) {
