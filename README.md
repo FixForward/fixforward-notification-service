@@ -168,3 +168,42 @@ The notification record tracks:
 The schema records `attempt_count`, `last_attempt_at`, `sent_at`, `delivered_at` and a bounded `failure_reason`. SMTP failures are recorded without persisting raw exception messages or credentials. The SMTP adapter does not claim a message is `DELIVERED` merely because SMTP accepted it.
 
 Run `mvn clean verify` to validate the Flyway migrations, email template selection, SMTP adapter and delivery status transitions.
+
+## In-app notification API (R7.7)
+
+The notification API requires a valid Identity Service customer access token. The token must contain `userId` and `ROLE_CUSTOMER`; Notification Service validates the configured issuer, audience and JWKS key set.
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/v1/notifications` | List the authenticated customer's notifications, newest first |
+| GET | `/api/v1/notifications/{id}` | Get one notification owned by the authenticated customer |
+| PATCH | `/api/v1/notifications/{id}/read` | Mark an owned in-app notification read |
+
+The API returns `404` for a notification that does not belong to the authenticated customer so that notification existence is not disclosed. Email notifications cannot be marked read.
+
+Example:
+
+```http
+GET /api/v1/notifications
+Authorization: Bearer <customer-access-token>
+```
+
+## Docker deployment
+
+The repository includes a multi-stage non-root Dockerfile and a Compose stack with PostgreSQL, RabbitMQ and Notification Service.
+
+Copy `.env.example` to `.env`, replace the placeholder passwords, and configure the customer JWT issuer, audience and JWKS URI. The local stack publishes:
+
+- Notification Service: `http://localhost:8088`
+- PostgreSQL: `localhost:55438`
+- RabbitMQ AMQP: `localhost:5673`
+- RabbitMQ management: `http://localhost:15673`
+
+Run:
+
+```powershell
+docker compose --env-file .env.example up --build --detach
+Invoke-RestMethod http://localhost:8088/actuator/health/readiness
+```
+
+The Compose stack enables RabbitMQ listener startup and declares the Notification Service topology. Identity Service must be reachable at `CUSTOMER_JWT_JWKS_URI` for API authentication. SMTP remains disabled unless `NOTIFICATION_EMAIL_ENABLED=true` and the SMTP variables are configured.

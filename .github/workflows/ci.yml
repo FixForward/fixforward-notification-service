@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/R6.12-repair-job-notification-consumer
+      - feature/R7-completion
   pull_request:
     branches:
       - main
@@ -68,6 +69,12 @@ jobs:
       - name: Run unit and RabbitMQ integration tests
         shell: pwsh
         run: mvn --batch-mode --no-transfer-progress clean verify
+
+      - name: Build and validate deployment configuration
+        shell: pwsh
+        run: |
+          docker build --tag fixforward-notification-service:${{ github.sha }} .
+          docker compose --env-file .env.example config
 
       - name: Remove RabbitMQ container
         if: always()

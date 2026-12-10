@@ -158,11 +158,20 @@ public class Notification {
         this.status = NotificationStatus.DELIVERED;
         this.deliveredAt = deliveredAt;
     }
+    public void markRead(Instant readAt) {
+        if (this.status == NotificationStatus.READ && this.readAt != null) {
+            return;
+        }
+        this.status = NotificationStatus.READ;
+        this.readAt = readAt;
+        if (this.deliveredAt == null) {
+            this.deliveredAt = readAt;
+        }
+    }
     public void markFailed(String failureReason) {
         this.status = NotificationStatus.FAILED;
         this.failureReason = failureReason == null ? "Delivery failed"
             : failureReason.substring(0, Math.min(failureReason.length(), 1000));
     }
     public void setDeliveredAt(Instant deliveredAt) { this.deliveredAt = deliveredAt; }
-    public void setReadAt(Instant readAt) { this.readAt = readAt; }
 }

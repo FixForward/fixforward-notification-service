@@ -18,10 +18,10 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(properties = {
-    "spring.rabbitmq.host=localhost",
-    "spring.rabbitmq.port=5672",
-    "spring.rabbitmq.username=guest",
-    "spring.rabbitmq.password=guest",
+    "spring.rabbitmq.host=${SPRING_RABBITMQ_HOST:localhost}",
+    "spring.rabbitmq.port=${SPRING_RABBITMQ_PORT:5672}",
+    "spring.rabbitmq.username=${SPRING_RABBITMQ_USERNAME:guest}",
+    "spring.rabbitmq.password=${SPRING_RABBITMQ_PASSWORD:guest}",
     "spring.rabbitmq.listener.simple.auto-startup=true"
 })
 @ActiveProfiles("test")
