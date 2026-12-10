@@ -5,6 +5,7 @@ on:
     branches:
       - feature/R6.12-repair-job-notification-consumer
       - feature/R7-completion
+      - feature/R7.5-R7.6-verification
   pull_request:
     branches:
       - main
@@ -32,7 +33,8 @@ jobs:
           # RabbitMQ refuses the built-in guest account from remote clients.
           # Create a per-run CI account and pass matching credentials to Spring.
           $ciPassword = "ci-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
-          docker run --detach --name $env:RABBITMQ_CONTAINER --publish "127.0.0.1::5672" --env "RABBITMQ_DEFAULT_USER=notification_ci" --env "RABBITMQ_DEFAULT_PASS=$ciPassword" --health-cmd "rabbitmq-diagnostics -q ping" --health-interval 5s --health-timeout 5s --health-retries 24 rabbitmq:4-management
+          $erlangCookie = "notification-ci-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          docker run --detach --name $env:RABBITMQ_CONTAINER --user 0 --publish "127.0.0.1::5672" --env "RABBITMQ_DEFAULT_USER=notification_ci" --env "RABBITMQ_DEFAULT_PASS=$ciPassword" --env "RABBITMQ_ERLANG_COOKIE=$erlangCookie" --health-cmd "rabbitmq-diagnostics -q ping" --health-interval 5s --health-timeout 5s --health-retries 24 rabbitmq:4-management
           if ($LASTEXITCODE -ne 0) {
             throw "Failed to start RabbitMQ container."
           }

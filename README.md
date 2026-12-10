@@ -116,13 +116,18 @@ The Notification Service owns its notification database, queues, bindings and de
 Runtime-specific values must be supplied through environment variables. Never commit credentials, tokens or local .env files.
 
 
-## Event payload handling (R7.5 — in progress)
+## Event payload handling (R7.5)
 
 The event parser preserves the documented wire-format differences:
 - AI assessment events use `eventName`, `producer`, `correlationId` and nested `data`, as defined by J2.5–J2.7.
 - Repair job status events use `eventType` and the flat R6.11 payload.
 
 Only schema version 1 is currently supported. Parsing validates required fields and rejects malformed, unsupported or non-terminal AI failure messages. The parser validates the customer recipient UUID; the handler creates the notification transactionally.
+
+Verification: `RepairJobStatusChangedRabbitMqIT` publishes a real `repair-job.status-changed.v1`
+event to RabbitMQ and verifies that the listener persists one deduplicated customer notification.
+The CI workflow supplies a real RabbitMQ broker and runs this integration test through Maven
+`verify`.
 
 ### Recipient identity scope
 
@@ -151,6 +156,11 @@ The email sender renders a template selected by notification type:
 - `GENERAL` → `templates/email/general.html`
 
 Template variables are escaped by Thymeleaf's `th:text`; notification title and message are not inserted as unescaped HTML. The delivery service accepts the recipient email address as an explicit argument and sends only notifications whose channel is `EMAIL`.
+
+Verification: `EmailNotificationDeliveryRealSmtpIT` runs a real local SMTP server, sends an
+email through `EmailNotificationDeliveryService`, checks the received message and recipient,
+and verifies that the persisted notification status and attempt metadata become `SENT`.
+The test uses GreenMail inside Maven `verify`; no external SMTP credentials are required.
 
 ### Recipient-address integration boundary
 
