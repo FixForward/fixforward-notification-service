@@ -69,8 +69,20 @@ public class Notification {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @Column(name = "sent_at")
+    private Instant sentAt;
+
     @Column(name = "delivered_at")
     private Instant deliveredAt;
+
+    @Column(name = "last_attempt_at")
+    private Instant lastAttemptAt;
+
+    @Column(name = "attempt_count", nullable = false)
+    private int attemptCount;
+
+    @Column(name = "failure_reason", length = 1000)
+    private String failureReason;
 
     @Column(name = "read_at")
     private Instant readAt;
@@ -120,16 +132,36 @@ public class Notification {
     public UUID getCorrelationId() { return correlationId; }
     public String getDeduplicationKey() { return deduplicationKey; }
     public Instant getCreatedAt() { return createdAt; }
+    public Instant getSentAt() { return sentAt; }
     public Instant getDeliveredAt() { return deliveredAt; }
+    public Instant getLastAttemptAt() { return lastAttemptAt; }
+    public int getAttemptCount() { return attemptCount; }
+    public String getFailureReason() { return failureReason; }
     public Instant getReadAt() { return readAt; }
 
     public void setSourceEventId(UUID sourceEventId) { this.sourceEventId = sourceEventId; }
     public void setCorrelationId(UUID correlationId) { this.correlationId = correlationId; }
     public void setDeduplicationKey(String deduplicationKey) { this.deduplicationKey = deduplicationKey; }
     public void setStatus(NotificationStatus status) { this.status = status; }
+    public void markAttempted(Instant attemptedAt) {
+        this.attemptCount++;
+        this.lastAttemptAt = attemptedAt;
+        this.status = NotificationStatus.PENDING;
+        this.failureReason = null;
+    }
+    public void markSent(Instant sentAt) {
+        this.status = NotificationStatus.SENT;
+        this.sentAt = sentAt;
+        this.failureReason = null;
+    }
     public void markDelivered(Instant deliveredAt) {
         this.status = NotificationStatus.DELIVERED;
         this.deliveredAt = deliveredAt;
+    }
+    public void markFailed(String failureReason) {
+        this.status = NotificationStatus.FAILED;
+        this.failureReason = failureReason == null ? "Delivery failed"
+            : failureReason.substring(0, Math.min(failureReason.length(), 1000));
     }
     public void setDeliveredAt(Instant deliveredAt) { this.deliveredAt = deliveredAt; }
     public void setReadAt(Instant readAt) { this.readAt = readAt; }
