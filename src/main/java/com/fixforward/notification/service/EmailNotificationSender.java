@@ -1,6 +1,7 @@
 package com.fixforward.notification.service;
 
 import com.fixforward.notification.domain.Notification;
+import com.fixforward.notification.domain.NotificationType;
 import jakarta.mail.MessagingException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -29,6 +30,15 @@ public class EmailNotificationSender {
         this.fromAddress = fromAddress;
     }
 
+    private String templateFor(NotificationType type) {
+        return switch (type) {
+            case REPAIR_JOB_UPDATE -> "email/repair-job-update";
+            case BOOKING_UPDATE -> "email/booking-update";
+            case AI_ASSESSMENT_UPDATE -> "email/ai-assessment-update";
+            case GENERAL -> "email/general";
+        };
+    }
+
     public void send(Notification notification, String recipientEmail) throws MessagingException {
         if (recipientEmail == null || recipientEmail.isBlank()) {
             throw new IllegalArgumentException("Recipient email must not be blank");
@@ -40,7 +50,7 @@ public class EmailNotificationSender {
         context.setVariable("notificationId", notification.getId());
         context.setVariable("createdAt", notification.getCreatedAt());
 
-        String html = templateEngine.process("notification-email", context);
+        String html = templateEngine.process(templateFor(notification.getNotificationType()), context);
         var mimeMessage = mailSender.createMimeMessage();
         MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, StandardCharsets.UTF_8.name());
         helper.setFrom(fromAddress);
