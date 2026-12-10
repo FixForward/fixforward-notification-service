@@ -9,9 +9,9 @@ import java.util.Map;
 public class InternalServiceTokenProvider {
  private final RestClient client; private final String id,secret;
  private volatile String token; private volatile Instant expiresAt=Instant.EPOCH;
- public InternalServiceTokenProvider(@Value("\${fixforward.internal.identity.token-uri}") String uri,
-  @Value("\${fixforward.internal.oauth2.client-id}") String id,
-  @Value("\${fixforward.internal.oauth2.client-secret}") String secret) {
+ public InternalServiceTokenProvider(@Value("${fixforward.internal.identity.token-uri}") String uri,
+  @Value("${fixforward.internal.oauth2.client-id}") String id,
+  @Value("${fixforward.internal.oauth2.client-secret}") String secret) {
   this.client=RestClient.builder().baseUrl(uri).build(); this.id=id; this.secret=secret;
  }
  public synchronized String getToken(String scope) {
