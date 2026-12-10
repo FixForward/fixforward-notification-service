@@ -24,7 +24,7 @@ class EventPayloadParserTests {
                 "repairRequestId":"6170d214-3484-4d9e-a996-c56af173bce9",
                 "aiTaskId":"4c44d0a1-9702-4b93-b5ad-0c3ef6a5b7d1",
                 "assessmentId":"7e7c9529-c8d9-4e44-9efc-59b38374555c",
-                "assessmentSchemaVersion":"1",
+                "assessmentSchemaVersion":1,
                 "assessment":{"summary":"Inspection recommended"}
               }
             }
@@ -34,7 +34,7 @@ class EventPayloadParserTests {
 
         assertThat(event.repairRequestId().toString())
             .isEqualTo("6170d214-3484-4d9e-a996-c56af173bce9");
-        assertThat(event.assessmentSchemaVersion()).isEqualTo("1");
+        assertThat(event.assessmentSchemaVersion()).isEqualTo(1);
         assertThat(event.assessment().path("summary").asText()).isEqualTo("Inspection recommended");
     }
 
