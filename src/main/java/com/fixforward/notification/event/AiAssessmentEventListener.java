@@ -48,8 +48,7 @@ public class AiAssessmentEventListener {
                 throw new IllegalArgumentException("AI event payload must be a JSON object");
             }
             eventName = root.path("eventName").asString("");
-            if (!RabbitMqTopologyConfiguration.AI_ASSESSMENT_COMPLETED_ROUTE.endsWith(".v1")
-                    || !("AIRepairAssessmentCompleted".equals(eventName)
+            if (!("AIRepairAssessmentCompleted".equals(eventName)
                     || "AIRepairAssessmentFailed".equals(eventName))) {
                 throw new IllegalArgumentException("Unsupported AI notification event");
             }
