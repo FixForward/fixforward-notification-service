@@ -85,7 +85,7 @@ The AI assessment routes and envelope follow the canonical J2.5–J2.7 contract 
 | RABBITMQ_PASSWORD | guest | Broker password |
 | RABBITMQ_LISTENER_AUTO_STARTUP | false | Enables listener containers when safe event handlers are available |
 
-The listener auto-startup remains disabled by default; set `RABBITMQ_LISTENER_AUTO_STARTUP=true` in the deployment environment after broker connectivity and queue declarations are verified. The RepairJobStatusChanged parser requires a valid `customerId` UUID in its flat v1 payload. The repair-job listener writes a customer-only in-app `REPAIR_JOB_UPDATE` notification and acknowledges only after the transactional handler returns. It uses event-ID-based deduplication. Permanently invalid payloads are dead-lettered without retry. Transient persistence failures are sent to the durable repair-job retry queue, which applies a 5-second TTL before routing the event back to the repair-job queue. The listener permits three delayed retries; after the retry budget is exhausted, the event is rejected to the repair-job dead-letter queue. If retry publication itself fails, the original delivery is requeued so it is not acknowledged and lost. The retry count is carried in the `x-notification-retry-count` message header. The AI routes remain buffered on their separate queue and are not consumed by this listener.
+The listener auto-startup remains disabled by default; set `RABBITMQ_LISTENER_AUTO_STARTUP=true` in the deployment environment after broker connectivity and queue declarations are verified. The RepairJobStatusChanged parser requires a valid `customerId` UUID in its flat v1 payload. The repair-job listener writes a customer-only in-app `REPAIR_JOB_UPDATE` notification and acknowledges only after the transactional handler returns. It uses event-ID-based deduplication. Permanently invalid payloads are dead-lettered without retry. Transient persistence failures are sent to the durable repair-job retry queue, which applies a 5-second TTL before routing the event back to the repair-job queue. The listener permits three delayed retries; after the retry budget is exhausted, the event is rejected to the repair-job dead-letter queue. If retry publication itself fails, the original delivery is requeued so it is not acknowledged and lost. The retry count is carried in the `x-notification-retry-count` message header. The AI routes are consumed by `AiAssessmentEventListener`. Transient failures are sent to event-specific durable retry queues with a 5-second TTL and a maximum of three delayed retries. After the retry budget is exhausted, the event is rejected to the shared Notification Service dead-letter queue. If retry publication fails, the original delivery is requeued.
 
 ## Run locally
 
@@ -109,7 +109,7 @@ Check application health after startup:
 
 ## Event integration boundary
 
-The Notification Service owns its notification database, queues, bindings and dead-letter queues. It consumes shared events; it does not access another microservice's database or reuse another consumer's queue. For RepairJobStatusChanged v1, `customerId` is the approved recipient identifier. The first integration creates customer-only in-app notifications; it does not send email or notify providers/technicians/admins. Event IDs provide at-least-once delivery deduplication.
+The Notification Service owns its notification database, queues, bindings and dead-letter queues. It consumes shared events; it does not access another microservice's database or reuse another consumer's queue. For RepairJobStatusChanged v1, `customerId` is the approved recipient identifier. The current integration creates customer-only in-app notifications and, when email delivery is enabled, customer email notifications. Provider, technician and admin delivery is not enabled because the current event contract does not provide their recipient identifiers. Event IDs provide at-least-once delivery deduplication.
 
 ## Configuration and secrets
 
@@ -131,7 +131,7 @@ The CI workflow supplies a real RabbitMQ broker and runs this integration test t
 
 ### Recipient identity scope
 
-The initial agreed recipient mapping applies only to `RepairJobStatusChanged`: `customerId` is included in the flat v1 event and maps to `RecipientType.CUSTOMER`. The AI assessment producer contracts still lack an agreed notification recipient mapping; their routes remain isolated and unconsumed. Do not infer recipient IDs from repair request, task, booking or job IDs, and do not query another service's database or use customer-facing APIs as an internal lookup contract.
+The initial agreed recipient mapping applies only to `RepairJobStatusChanged`: `customerId` is included in the flat v1 event and maps to `RecipientType.CUSTOMER`. AI assessment notifications resolve the customer owner from Repair Request Service using the internal `notification.recipient.read` scope, then resolve the email address through Identity Service using `notification.contact.read`. They do not infer customer identity from a repair-request UUID. Do not infer recipient IDs from repair request, task, booking or job IDs, and do not query another service's database or use customer-facing APIs as an internal lookup contract.
 
 
 ## Email delivery and templates (R7.6 / R7.8)
@@ -164,7 +164,7 @@ The test uses GreenMail inside Maven `verify`; no external SMTP credentials are 
 
 ### Recipient-address integration boundary
 
-The current approved `RepairJobStatusChanged` event carries `customerId`, not an email address. The Notification Service must not guess or derive an address from the UUID, and it must not query another service's database. The Identity Service currently exposes an authenticated `/api/v1/identity/customer/me` endpoint for the caller's own identity, not a service endpoint to resolve an arbitrary recipient UUID. Therefore the SMTP sender/template implementation is present, but wiring event-driven email delivery requires an approved, authenticated recipient-email lookup contract. Provider and technician delivery additionally requires their recipient IDs to be added to an approved event contract; those IDs are not present in the current Booking status event.
+For repair-job status email, the Notification Service resolves the customer's address through the internal Identity Service notification-contact API using the `notification.contact.read` scope. AI assessment email uses the same contact lookup after resolving the customer through Repair Request Service. Runtime delivery therefore requires the corresponding machine-client credentials and both internal APIs to be available. Provider and technician delivery remains out of scope until their identifiers are included in an approved event contract.
 
 ## Delivery status tracking (R7.9)
 
