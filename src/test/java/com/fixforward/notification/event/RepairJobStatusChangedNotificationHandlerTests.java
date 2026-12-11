@@ -43,7 +43,7 @@ class RepairJobStatusChangedNotificationHandlerTests {
             eventId, Instant.parse("2026-12-08T10:00:00Z"), UUID.randomUUID(),
             bookingId, customerId, "BOOKING_CONFIRMED", "TECHNICIAN_ASSIGNED"
         );
-        when(repository.findByDeduplicationKey(eventId + ":CUSTOMER:REPAIR_JOB_UPDATE:IN_APP"))
+        when(repository.findByDeduplicationKey(eventId + ":CUSTOMER:REPAIR_JOB_UPDATE"))
             .thenReturn(Optional.empty());
         when(emailProvider.getIfAvailable()).thenReturn(null);
 
@@ -61,7 +61,7 @@ class RepairJobStatusChangedNotificationHandlerTests {
         assertThat(notification.getStatus()).isEqualTo(com.fixforward.notification.domain.NotificationStatus.DELIVERED);
         assertThat(notification.getDeliveredAt()).isNotNull();
         assertThat(notification.getDeduplicationKey())
-            .isEqualTo(eventId + ":CUSTOMER:REPAIR_JOB_UPDATE:IN_APP");
+            .isEqualTo(eventId + ":CUSTOMER:REPAIR_JOB_UPDATE");
         assertThat(notification.getMessage()).contains("BOOKING_CONFIRMED", "TECHNICIAN_ASSIGNED");
     }
 
@@ -112,7 +112,7 @@ class RepairJobStatusChangedNotificationHandlerTests {
             eventId, Instant.now(), UUID.randomUUID(), UUID.randomUUID(),
             UUID.randomUUID(), "BOOKING_CONFIRMED", "TECHNICIAN_ASSIGNED"
         );
-        when(repository.findByDeduplicationKey(eventId + ":CUSTOMER:REPAIR_JOB_UPDATE:IN_APP"))
+        when(repository.findByDeduplicationKey(eventId + ":CUSTOMER:REPAIR_JOB_UPDATE"))
             .thenReturn(Optional.of(mock(Notification.class)));
         when(emailProvider.getIfAvailable()).thenReturn(null);
 
