@@ -32,7 +32,7 @@ public class RepairJobStatusChangedNotificationHandler {
     @Transactional
     public void handle(EventPayloadParser.RepairJobStatusChangedEvent event) {
         String baseKey = event.eventId() + ":CUSTOMER:REPAIR_JOB_UPDATE";
-        if (repository.findByDeduplicationKey(baseKey + ":IN_APP").isEmpty()) {
+        if (repository.findByDeduplicationKey(baseKey).isEmpty()) {
             Notification inApp = new Notification(
                 event.customerId(),
                 RecipientType.CUSTOMER,
@@ -43,7 +43,7 @@ public class RepairJobStatusChangedNotificationHandler {
             );
             inApp.setSourceEventId(event.eventId());
             inApp.setCorrelationId(event.bookingId());
-            inApp.setDeduplicationKey(baseKey + ":IN_APP");
+            inApp.setDeduplicationKey(baseKey);
             inApp.markDelivered(Instant.now());
             repository.save(inApp);
         }
