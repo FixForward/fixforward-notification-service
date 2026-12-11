@@ -6,6 +6,7 @@ on:
       - feature/R6.12-repair-job-notification-consumer
       - feature/R7-completion
       - feature/R7.5-R7.6-verification
+      - feature/R7-final-implementation
   pull_request:
     branches:
       - main
@@ -19,14 +20,14 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Verify Java and Maven
-        shell: pwsh
+        shell: powershell
         run: |
           java -version
           mvn -version
           docker version
 
       - name: Start RabbitMQ
-        shell: pwsh
+        shell: powershell
         env:
           RABBITMQ_CONTAINER: notification-rabbitmq-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
@@ -69,18 +70,18 @@ jobs:
           Write-Host "RabbitMQ is healthy on 127.0.0.1:$mappedPort"
 
       - name: Run unit and RabbitMQ integration tests
-        shell: pwsh
+        shell: powershell
         run: mvn --batch-mode --no-transfer-progress clean verify
 
       - name: Build and validate deployment configuration
-        shell: pwsh
+        shell: powershell
         run: |
           docker build --tag fixforward-notification-service:${{ github.sha }} .
           docker compose --env-file .env.example config
 
       - name: Remove RabbitMQ container
         if: always()
-        shell: pwsh
+        shell: powershell
         env:
           RABBITMQ_CONTAINER: notification-rabbitmq-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
