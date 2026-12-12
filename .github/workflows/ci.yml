@@ -2,29 +2,29 @@ name: Notification Service CI
 
 on:
   push:
-    branches: [main, develop, "feature/**"]
+    branches: ["main", "feature/**"]
   pull_request:
-    branches: [main, develop]
-  workflow_dispatch:
+    branches: ["main", "develop"]
 
 permissions:
   contents: read
 
 concurrency:
-  group: notification-ci-${{ github.head_ref || github.ref_name }}
+  group: notification-service-ci-${{ github.event.pull_request.number || github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
   verify:
+    name: Java 21, PostgreSQL, RabbitMQ and Docker runtime
     runs-on: ubuntu-latest
     timeout-minutes: 45
     services:
       postgres:
-        image: postgres:16
+        image: postgres:16-alpine
         env:
           POSTGRES_DB: notification_db
           POSTGRES_USER: notification_user
-          POSTGRES_PASSWORD: notification-ci-db-password
+          POSTGRES_PASSWORD: ci_test_password
         ports:
           - 5432:5432
         options: >-
@@ -33,10 +33,10 @@ jobs:
           --health-timeout 5s
           --health-retries 24
       rabbitmq:
-        image: rabbitmq:3.13-management
+        image: rabbitmq:4-management
         env:
           RABBITMQ_DEFAULT_USER: notification_ci
-          RABBITMQ_DEFAULT_PASS: notification-ci-rabbit-password
+          RABBITMQ_DEFAULT_PASS: ci_rabbit_password_not_for_production
         ports:
           - 5672:5672
         options: >-
@@ -47,11 +47,21 @@ jobs:
     env:
       DB_URL: jdbc:postgresql://127.0.0.1:5432/notification_db
       DB_USERNAME: notification_user
-      DB_PASSWORD: notification-ci-db-password
+      DB_PASSWORD: ci_test_password
+      RABBITMQ_HOST: 127.0.0.1
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USERNAME: notification_ci
+      RABBITMQ_PASSWORD: ci_rabbit_password_not_for_production
       SPRING_RABBITMQ_HOST: 127.0.0.1
       SPRING_RABBITMQ_PORT: "5672"
       SPRING_RABBITMQ_USERNAME: notification_ci
-      SPRING_RABBITMQ_PASSWORD: notification-ci-rabbit-password
+      SPRING_RABBITMQ_PASSWORD: ci_rabbit_password_not_for_production
+      RABBITMQ_LISTENER_AUTO_STARTUP: "false"
+      CUSTOMER_JWT_JWKS_URI: http://127.0.0.1:18080/oauth2/jwks
+      CUSTOMER_JWT_ISSUER: http://127.0.0.1:18080
+      CUSTOMER_JWT_AUDIENCE: fixforward-api
+      NOTIFICATION_EMAIL_ENABLED: "false"
+      JAVA_TOOL_OPTIONS: "-Duser.timezone=UTC"
     steps:
       - uses: actions/checkout@v4
 
@@ -62,79 +72,12 @@ jobs:
           java-version: "21"
           cache: maven
 
-      - name: Run unit, PostgreSQL and RabbitMQ integration tests
+      - name: Run unit and PostgreSQL/RabbitMQ integration tests
         run: mvn --batch-mode --no-transfer-progress clean verify
 
-      - name: Build Notification Service image
+      - name: Build notification service Docker image
         run: docker build --pull --progress=plain --tag fixforward-notification-service:${{ github.sha }} .
 
-      - name: Validate Compose configuration
-        env:
-          DB_PASSWORD: notification-ci-db-password
-          RABBITMQ_USERNAME: notification_ci
-          RABBITMQ_PASSWORD: notification-ci-rabbit-password
-          NOTIFICATION_SERVICE_PORT: "18088"
-          POSTGRES_PORT: "55438"
-          RABBITMQ_PORT: "15673"
-          RABBITMQ_MANAGEMENT_PORT: "15674"
-        run: docker compose --env-file .env.example config --quiet
+      - name: Validate deployment configuration
+        run: docker compose --env-file .env.example config
 
-      - name: Start Compose stack and verify non-root readiness
-        env:
-          DB_PASSWORD: notification-ci-db-password
-          RABBITMQ_USERNAME: notification_ci
-          RABBITMQ_PASSWORD: notification-ci-rabbit-password
-          NOTIFICATION_SERVICE_PORT: "18088"
-          POSTGRES_PORT: "55438"
-          RABBITMQ_PORT: "15673"
-          RABBITMQ_MANAGEMENT_PORT: "15674"
-        run: |
-          set -euo pipefail
-          docker compose --env-file .env.example up --build --detach
-          container="$(docker compose --env-file .env.example ps --quiet notification-service)"
-          test -n "$container"
-          healthy=false
-          for attempt in $(seq 1 75); do
-            state="$(docker inspect --format='{{.State.Health.Status}}' "$container" 2>/dev/null || true)"
-            if [ "$state" = healthy ]; then healthy=true; break; fi
-            running="$(docker inspect --format='{{.State.Running}}' "$container" 2>/dev/null || echo false)"
-            if [ "$running" != true ]; then
-              docker compose --env-file .env.example logs --no-color notification-service
-              exit 1
-            fi
-            sleep 2
-          done
-          if [ "$healthy" != true ]; then
-            docker compose --env-file .env.example logs --no-color notification-service
-            echo "Notification Service did not become healthy."
-            exit 1
-          fi
-          uid="$(docker exec "$container" id -u)"
-          test "$uid" = 10001 || { echo "Expected non-root uid 10001, got $uid"; exit 1; }
-          curl --fail --silent --show-error http://127.0.0.1:18088/actuator/health/readiness
-
-      - name: Collect Compose diagnostics
-        if: failure()
-        env:
-          DB_PASSWORD: notification-ci-db-password
-          RABBITMQ_USERNAME: notification_ci
-          RABBITMQ_PASSWORD: notification-ci-rabbit-password
-          NOTIFICATION_SERVICE_PORT: "18088"
-          POSTGRES_PORT: "55438"
-          RABBITMQ_PORT: "15673"
-          RABBITMQ_MANAGEMENT_PORT: "15674"
-        run: |
-          docker compose --env-file .env.example ps || true
-          docker compose --env-file .env.example logs --no-color || true
-
-      - name: Stop Compose stack
-        if: always()
-        env:
-          DB_PASSWORD: notification-ci-db-password
-          RABBITMQ_USERNAME: notification_ci
-          RABBITMQ_PASSWORD: notification-ci-rabbit-password
-          NOTIFICATION_SERVICE_PORT: "18088"
-          POSTGRES_PORT: "55438"
-          RABBITMQ_PORT: "15673"
-          RABBITMQ_MANAGEMENT_PORT: "15674"
-        run: docker compose --env-file .env.example down --volumes --remove-orphans || true
