@@ -120,4 +120,33 @@ class RepairJobStatusChangedNotificationHandlerTests {
 
         verify(repository, never()).save(any(Notification.class));
     }
+    @Test
+    void doesNotResendEmailWhenTheEventAlreadyHasASentEmailNotification() {
+        UUID eventId = UUID.randomUUID();
+        UUID customerId = UUID.randomUUID();
+        var event = new EventPayloadParser.RepairJobStatusChangedEvent(
+            eventId, Instant.now(), UUID.randomUUID(), UUID.randomUUID(),
+            customerId, "TECHNICIAN_ASSIGNED", "REPAIR_IN_PROGRESS"
+        );
+        Notification sentEmail = new Notification(
+            customerId, RecipientType.CUSTOMER, NotificationType.REPAIR_JOB_UPDATE,
+            NotificationChannel.EMAIL, "Repair progress updated", "Your repair is in progress."
+        );
+        sentEmail.setSourceEventId(eventId);
+        sentEmail.setDeduplicationKey(eventId + ":CUSTOMER:REPAIR_JOB_UPDATE:EMAIL");
+        sentEmail.markSent(Instant.now());
+
+        when(repository.findByDeduplicationKey(eventId + ":CUSTOMER:REPAIR_JOB_UPDATE"))
+            .thenReturn(Optional.of(mock(Notification.class)));
+        when(repository.findByDeduplicationKey(eventId + ":CUSTOMER:REPAIR_JOB_UPDATE:EMAIL"))
+            .thenReturn(Optional.of(sentEmail));
+        when(emailProvider.getIfAvailable()).thenReturn(emailDelivery);
+
+        handler().handle(event);
+
+        verify(emailProvider).getIfAvailable();
+        verifyNoInteractions(recipients, emailDelivery);
+        verify(repository, never()).save(any(Notification.class));
+    }
+
 }
