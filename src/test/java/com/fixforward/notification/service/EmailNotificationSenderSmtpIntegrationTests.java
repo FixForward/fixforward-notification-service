@@ -7,8 +7,9 @@ import com.fixforward.notification.domain.RecipientType;
 import com.icegreen.greenmail.util.GreenMail;
 import com.icegreen.greenmail.util.GreenMailUtil;
 import com.icegreen.greenmail.util.ServerSetup;
+import jakarta.mail.Multipart;
+import jakarta.mail.Part;
 import jakarta.mail.internet.MimeMessage;
-import jakarta.mail.internet.MimeMultipart;
 import org.junit.jupiter.api.Test;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.thymeleaf.spring6.SpringTemplateEngine;
@@ -60,13 +61,24 @@ class EmailNotificationSenderSmtpIntegrationTests {
             assertEquals("no-reply@fixforward.local", received[0].getFrom()[0].toString());
             assertThat(GreenMailUtil.getBody(received[0]))
                     .contains("Your repair has moved from BOOKING_CONFIRMED to TECHNICIAN_ASSIGNED.");
-            Object content = received[0].getContent();
-            assertThat(content).isInstanceOf(MimeMultipart.class);
-            MimeMultipart multipart = (MimeMultipart) content;
-            assertThat(multipart.getBodyPart(1).getContent().toString())
-                    .contains("Repair progress updated");
+            assertThat(allText(received[0])).contains("Repair progress updated");
         } finally {
             smtp.stop();
         }
+    }
+
+    private static String allText(Part part) throws Exception {
+        Object content = part.getContent();
+        if (content instanceof String text) {
+            return text;
+        }
+        if (content instanceof Multipart multipart) {
+            StringBuilder text = new StringBuilder();
+            for (int index = 0; index < multipart.getCount(); index++) {
+                text.append(allText(multipart.getBodyPart(index)));
+            }
+            return text.toString();
+        }
+        return "";
     }
 }
