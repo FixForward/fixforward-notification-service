@@ -3,10 +3,8 @@ name: Notification Service CI
 on:
   push:
     branches:
-      - feature/R6.12-repair-job-notification-consumer
-      - feature/R7-completion
-      - feature/R7.5-R7.6-verification
-      - feature/R7-final-implementation
+      - main
+      - develop
   pull_request:
     branches:
       - main
