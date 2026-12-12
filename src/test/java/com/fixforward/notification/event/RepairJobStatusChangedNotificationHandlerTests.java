@@ -74,6 +74,7 @@ class RepairJobStatusChangedNotificationHandlerTests {
             customerId, "BOOKING_CONFIRMED", "TECHNICIAN_ASSIGNED"
         );
         when(repository.findByDeduplicationKey(any())).thenReturn(Optional.empty());
+        when(repository.save(any(Notification.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(emailProvider.getIfAvailable()).thenReturn(emailDelivery);
         when(recipients.emailForUser(customerId)).thenReturn("customer@example.test");
         when(emailDelivery.deliver(any(Notification.class), eq("customer@example.test")))
@@ -95,6 +96,7 @@ class RepairJobStatusChangedNotificationHandlerTests {
             customerId, "BOOKING_CONFIRMED", "TECHNICIAN_ASSIGNED"
         );
         when(repository.findByDeduplicationKey(any())).thenReturn(Optional.empty());
+        when(repository.save(any(Notification.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(emailProvider.getIfAvailable()).thenReturn(emailDelivery);
         when(recipients.emailForUser(customerId)).thenReturn("customer@example.test");
         when(emailDelivery.deliver(any(Notification.class), eq("customer@example.test")))
