@@ -52,6 +52,10 @@ jobs:
       RABBITMQ_PORT: "5672"
       RABBITMQ_USERNAME: notification_ci
       RABBITMQ_PASSWORD: ci_rabbit_password_not_for_production
+      SPRING_RABBITMQ_HOST: 127.0.0.1
+      SPRING_RABBITMQ_PORT: "5672"
+      SPRING_RABBITMQ_USERNAME: notification_ci
+      SPRING_RABBITMQ_PASSWORD: ci_rabbit_password_not_for_production
       RABBITMQ_LISTENER_AUTO_STARTUP: "false"
       CUSTOMER_JWT_JWKS_URI: http://127.0.0.1:18080/oauth2/jwks
       CUSTOMER_JWT_ISSUER: http://127.0.0.1:18080
