@@ -31,8 +31,6 @@ jobs:
         env:
           RABBITMQ_CONTAINER: notification-rabbitmq-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
-          # RabbitMQ refuses the built-in guest account from remote clients.
-          # Create a per-run CI account and pass matching credentials to Spring.
           $ciPassword = "ci-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
           $erlangCookie = "notification-ci-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
           docker run --detach --name $env:RABBITMQ_CONTAINER --user 0 --publish "127.0.0.1::5672" --env "RABBITMQ_DEFAULT_USER=notification_ci" --env "RABBITMQ_DEFAULT_PASS=$ciPassword" --env "RABBITMQ_ERLANG_COOKIE=$erlangCookie" --health-cmd "rabbitmq-diagnostics -q ping" --health-interval 5s --health-timeout 5s --health-retries 24 rabbitmq:4-management
@@ -59,9 +57,13 @@ jobs:
             throw "RabbitMQ did not become healthy within 120 seconds."
           }
 
-          $mappedPort = docker inspect --format='{{(index (index .NetworkSettings.Ports "5672/tcp") 0).HostPort}}' $env:RABBITMQ_CONTAINER
-          if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($mappedPort)) {
+          $portMapping = docker port $env:RABBITMQ_CONTAINER 5672/tcp
+          if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($portMapping)) {
             throw "Could not determine RabbitMQ's dynamically assigned host port."
+          }
+          $mappedPort = ($portMapping | Select-Object -First 1).ToString().Split(':')[-1]
+          if ([string]::IsNullOrWhiteSpace($mappedPort)) {
+            throw "RabbitMQ host port mapping was empty."
           }
           "SPRING_RABBITMQ_HOST=127.0.0.1" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           "SPRING_RABBITMQ_PORT=$mappedPort" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
