@@ -93,6 +93,32 @@ class EventPayloadParserTests {
         assertThat(event.newStatus()).isEqualTo("TECHNICIAN_ASSIGNED");
     }
 
+
+    @Test
+    void parsesV2RepairJobStatusChangedWithDomainRecipientIds() {
+        String payload = """
+            {
+              "eventId":"2a7e4f4a-1af9-4bd5-a321-75c39edcd913",
+              "eventType":"RepairJobStatusChanged",
+              "schemaVersion":2,
+              "occurredAt":"2026-12-05T10:30:00Z",
+              "repairJobId":"6170d214-3484-4d9e-a996-c56af173bce9",
+              "bookingId":"4c44d0a1-9702-4b93-b5ad-0c3ef6a5b7d1",
+              "customerId":"7e7c9529-c8d9-4e44-9efc-59b38374555c",
+              "providerId":"a5c7f3aa-3e65-4f87-8d62-cb79cce6eab1",
+              "technicianId":"f3a4c2f0-9f65-47db-8b53-f0a4f7c0d001",
+              "previousStatus":"TECHNICIAN_ASSIGNED",
+              "newStatus":"TECHNICIAN_ON_THE_WAY"
+            }
+            """;
+
+        var event = parser.parseRepairJobStatusChanged(payload);
+
+        assertThat(event.schemaVersion()).isEqualTo(2);
+        assertThat(event.providerId().toString()).isEqualTo("a5c7f3aa-3e65-4f87-8d62-cb79cce6eab1");
+        assertThat(event.technicianId().toString()).isEqualTo("f3a4c2f0-9f65-47db-8b53-f0a4f7c0d001");
+    }
+
     @Test
     void rejectsRepairJobStatusChangedWithoutCustomerRecipient() {
         String payload = """
