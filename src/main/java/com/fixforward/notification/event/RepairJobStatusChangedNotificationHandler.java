@@ -9,10 +9,13 @@ import com.fixforward.notification.repository.NotificationRepository;
 import com.fixforward.notification.service.EmailNotificationDeliveryService;
 import com.fixforward.notification.service.NotificationRecipientResolver;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.HttpClientErrorException;
 
 import java.time.Instant;
+import java.util.UUID;
 
 @Service
 public class RepairJobStatusChangedNotificationHandler {
@@ -47,35 +50,87 @@ public class RepairJobStatusChangedNotificationHandler {
             return;
         }
 
-        String emailKey = event.eventId() + ":CUSTOMER:REPAIR_JOB_UPDATE:EMAIL";
+        deliverEmail(event, event.customerId(), RecipientType.CUSTOMER,
+                recipients.emailForUser(event.customerId()), delivery);
+        deliverProviderOrTechnicianEmail(event, event.providerId(), RecipientType.PROVIDER, delivery);
+        deliverProviderOrTechnicianEmail(event, event.technicianId(), RecipientType.TECHNICIAN, delivery);
+    }
+
+    private void deliverProviderOrTechnicianEmail(
+            EventPayloadParser.RepairJobStatusChangedEvent event,
+            UUID recipientId,
+            RecipientType recipientType,
+            EmailNotificationDeliveryService delivery) {
+        if (recipientId == null) {
+            return;
+        }
+
+        final String email;
+        try {
+            email = recipientType == RecipientType.PROVIDER
+                    ? recipients.emailForProvider(recipientId)
+                    : recipients.emailForTechnician(recipientId);
+        } catch (HttpClientErrorException.NotFound notFound) {
+            // Inactive, unverified or uncontactable provider/technician records are not recipients.
+            // A missing contact is an eligibility outcome, not a transient delivery failure.
+            return;
+        }
+
+        deliverEmail(event, recipientId, recipientType, email, delivery);
+    }
+
+    private void deliverEmail(
+            EventPayloadParser.RepairJobStatusChangedEvent event,
+            UUID recipientId,
+            RecipientType recipientType,
+            String emailAddress,
+            EmailNotificationDeliveryService delivery) {
+        String emailKey = event.eventId() + ":" + recipientType.name() + ":REPAIR_JOB_UPDATE:EMAIL";
         Notification email = repository.findByDeduplicationKey(emailKey).orElseGet(() -> {
             Notification notification = new Notification(
-                    event.customerId(),
-                    RecipientType.CUSTOMER,
+                    recipientId,
+                    recipientType,
                     NotificationType.REPAIR_JOB_UPDATE,
                     NotificationChannel.EMAIL,
                     "Repair progress updated",
-                    "Your repair has moved from " + event.previousStatus()
-                            + " to " + event.newStatus() + ".");
+                    messageFor(recipientType, event));
             notification.setSourceEventId(event.eventId());
             notification.setCorrelationId(event.bookingId());
             notification.setDeduplicationKey(emailKey);
             return repository.save(notification);
         });
 
-        if (email.getStatus() != NotificationStatus.SENT
-                && email.getStatus() != NotificationStatus.DELIVERED) {
-            EmailNotificationDeliveryService.EmailDeliveryResult result =
-                    delivery.deliver(email, recipients.emailForUser(event.customerId()));
-            if (!result.sent()) {
-                throw new IllegalStateException(
-                        "Repair-job status email delivery failed: " + result.failureReason());
-            }
+        if (email.getStatus() == NotificationStatus.SENT
+                || email.getStatus() == NotificationStatus.DELIVERED) {
+            return;
+        }
+
+        EmailNotificationDeliveryService.EmailDeliveryResult result =
+                delivery.deliver(email, emailAddress);
+        if (!result.sent()) {
+            throw new IllegalStateException(
+                    "Repair-job " + recipientType.name().toLowerCase()
+                            + " email delivery failed: " + result.failureReason());
         }
     }
 
+    private String messageFor(
+            RecipientType recipientType,
+            EventPayloadParser.RepairJobStatusChangedEvent event) {
+        return switch (recipientType) {
+            case CUSTOMER -> "Your repair has moved from " + event.previousStatus()
+                    + " to " + event.newStatus() + ".";
+            case PROVIDER -> "A repair booking has moved from " + event.previousStatus()
+                    + " to " + event.newStatus() + ".";
+            case TECHNICIAN -> "Your assigned repair has moved from " + event.previousStatus()
+                    + " to " + event.newStatus() + ".";
+            case ADMIN -> "A repair job has moved from " + event.previousStatus()
+                    + " to " + event.newStatus() + ".";
+        };
+    }
+
     private void persistInApp(EventPayloadParser.RepairJobStatusChangedEvent event,
-            java.util.UUID recipientId, RecipientType recipientType, String messagePrefix) {
+            UUID recipientId, RecipientType recipientType, String messagePrefix) {
         String key = event.eventId() + ":" + recipientType.name() + ":REPAIR_JOB_UPDATE";
         if (repository.findByDeduplicationKey(key).isPresent()) {
             return;
