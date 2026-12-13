@@ -15,6 +15,7 @@ import org.springframework.web.client.HttpClientErrorException;
 
 import java.time.Instant;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 @Service
 public class RepairJobStatusChangedNotificationHandler {
@@ -50,7 +51,7 @@ public class RepairJobStatusChangedNotificationHandler {
         }
 
         deliverEmail(event, event.customerId(), RecipientType.CUSTOMER,
-                recipients.emailForUser(event.customerId()), delivery);
+                () -> recipients.emailForUser(event.customerId()), delivery);
         deliverProviderOrTechnicianEmail(event, event.providerId(), RecipientType.PROVIDER, delivery);
         deliverProviderOrTechnicianEmail(event, event.technicianId(), RecipientType.TECHNICIAN, delivery);
     }
@@ -64,25 +65,24 @@ public class RepairJobStatusChangedNotificationHandler {
             return;
         }
 
-        final String email;
-        try {
-            email = recipientType == RecipientType.PROVIDER
-                    ? recipients.emailForProvider(recipientId)
-                    : recipients.emailForTechnician(recipientId);
-        } catch (HttpClientErrorException.NotFound notFound) {
-            // Inactive, unverified or uncontactable provider/technician records are not recipients.
-            // A missing contact is an eligibility outcome, not a transient delivery failure.
-            return;
-        }
-
-        deliverEmail(event, recipientId, recipientType, email, delivery);
+        deliverEmail(event, recipientId, recipientType, () -> {
+            try {
+                return recipientType == RecipientType.PROVIDER
+                        ? recipients.emailForProvider(recipientId)
+                        : recipients.emailForTechnician(recipientId);
+            } catch (HttpClientErrorException.NotFound notFound) {
+                // Inactive, unverified or uncontactable records are not eligible recipients.
+                // A missing contact is an eligibility outcome, not a transient delivery failure.
+                return null;
+            }
+        }, delivery);
     }
 
     private void deliverEmail(
             EventPayloadParser.RepairJobStatusChangedEvent event,
             UUID recipientId,
             RecipientType recipientType,
-            String emailAddress,
+            Supplier<String> emailAddressSupplier,
             EmailNotificationDeliveryService delivery) {
         String emailKey = event.eventId() + ":" + recipientType.name() + ":REPAIR_JOB_UPDATE:EMAIL";
         Notification email = repository.findByDeduplicationKey(emailKey).orElseGet(() -> {
@@ -104,6 +104,10 @@ public class RepairJobStatusChangedNotificationHandler {
             return;
         }
 
+        String emailAddress = emailAddressSupplier.get();
+        if (emailAddress == null || emailAddress.isBlank()) {
+            return;
+        }
         EmailNotificationDeliveryService.EmailDeliveryResult result =
                 delivery.deliver(email, emailAddress);
         if (!result.sent()) {
